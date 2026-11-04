@@ -81,3 +81,22 @@ function toastErr(msg) {
 function formatDateYMD(date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
+
+
+/**
+ * 화면 공통 보정 (모든 화면이 common.js를 불러오므로 여기 한 곳에서 처리)
+ * - 한글 어절 단위 줄바꿈, 눌렀을 때 즉시 반응, 키보드 포커스 표시, 움직임 줄이기 설정 존중
+ * - :where()로 우선순위를 0으로 만들어서 각 화면이 따로 정한 스타일이 있으면 그쪽이 이긴다.
+ */
+(function injectBaseStyle() {
+  const s = document.createElement('style');
+  s.textContent = `
+    :where(body) { word-break: keep-all; overflow-wrap: break-word; }
+    :where(h1, h2, h3, h4) { text-wrap: balance; }
+    :where(p, li, dd) { text-wrap: pretty; }
+    :where(button, [role="button"], .chip, .btn):not(:disabled):active { scale: .97; transition: scale .1s ease-out; }
+    :where(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid #2457d6; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+  `;
+  document.head.appendChild(s);
+})();
