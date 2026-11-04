@@ -703,7 +703,7 @@
   <script src="common.js"></script>
   <script>
     // 관리자 화면 버전: admin.html·common.js를 고칠 때마다 이 숫자를 올리세요. 열려 있던 화면이 새 버전을 감지해 스스로 새로고침합니다.
-    const ADMIN_VERSION = "3";
+    const ADMIN_VERSION = "4";
     (async () => {
       try {
         const r = await fetch(location.pathname, { cache: 'reload' }); // 캐시를 건너뛰고 받아 캐시도 새로 채움
@@ -2305,7 +2305,7 @@ function toggleSelection(type, item) {
 
         try {
             if (await saveToGas("updateClientInfoFull", { client, site, address, note, status, deadline })) {
-                alert("✅ 정보가 성공적으로 수정되었습니다.");
+                toastOk("✅ 정보가 성공적으로 수정되었습니다.");
                 closeClientEditModal();
             }
         } catch (e) {
@@ -2334,7 +2334,7 @@ function toggleSelection(type, item) {
     }
     async function changePassword(n) { const p = prompt("새 비번:"); if (p) await saveToGas('adminUpdatePassword', { userName: n, newPw: p }); }
     async function updateStatus(n, s) { if (confirm("상태변경?")) await saveToGas('adminUpdateStatus', { userName: n, status: s }); }
-    function copyText(t) { navigator.clipboard.writeText(t); alert("복사됨"); }
+    function copyText(t) { navigator.clipboard.writeText(t); toastOk("복사됨"); }
 
     // ===== 직원앱 표시 체크박스 / 차량 관리 =====
     async function gasCall(action, data) {
@@ -2736,7 +2736,7 @@ async function submitPayment() {
             newHistory: newHistory
         });
         if (saved) {
-            alert('✅ 성공적으로 기록되었습니다.');
+            toastOk('✅ 성공적으로 기록되었습니다.');
             closePaymentModal();
             loadReceivables();
         }

@@ -3,7 +3,7 @@ if ('serviceWorker' in navigator) {
 }
 
 
-const APP_VERSION = "4.0"; // 👈 기능 수정할 때마다 이 숫자를 올리세요!
+const APP_VERSION = "4.1"; // 👈 기능 수정할 때마다 이 숫자를 올리세요!
 
 document.addEventListener('DOMContentLoaded', () => {
     const savedVer = localStorage.getItem('titan_app_version');
@@ -1281,7 +1281,7 @@ async function send() {
         clearDraft(); // 정상 저장됐으니 임시저장 초안은 더 이상 필요 없음
         invalidateMyTodayLogsCache(); // 방금 제출/수정했으니 "오늘 제출한 일보" 캐시 무효화
         invalidateFetch('activeSites'); // 진행중인 현장의 최근 작업기록도 갱신 필요
-        alert("✅ 저장되었습니다!\n아래 [카톡 공유] 버튼을 눌러주세요.");
+        toastOk("✅ 저장되었습니다!\n아래 [카톡 공유] 버튼을 눌러주세요.");
 
             // ★★★ 핵심: 버튼 잠금 해제 (이거 없으면 클릭 안됨) ★★★
             btn.disabled = false;
@@ -1325,7 +1325,7 @@ async function send() {
                     // 2. 공유 실패(또는 취소) 시 클립보드 복사로 전환
                     try {
                         await navigator.clipboard.writeText(msg);
-                        alert("📋 내용이 복사되었습니다.\n카톡방에 '붙여넣기' 하세요.");
+                        toastOk("📋 내용이 복사되었습니다.\n카톡방에 '붙여넣기' 하세요.");
                     } catch (clipErr) {
                         prompt("복사 실패. 아래 텍스트를 직접 복사하세요:", msg);
                     }
@@ -1472,7 +1472,7 @@ function resetFormFull() {
 
 function copyAddr(text) {
     navigator.clipboard.writeText(text);
-    alert("복사되었습니다: " + text);
+    toastOk("복사되었습니다: " + text);
 }
 
 async function loadSchedules(force = false) {
@@ -3197,7 +3197,7 @@ async function submitMaterialUpdate() {
             // 3. 카드 화면만 다시 그리기 (선택된 직원/날짜 필터 유지됨)
             renderCards(); 
             
-            alert("✅ 자재 정보가 저장되었습니다.");
+            toastOk("✅ 자재 정보가 저장되었습니다.");
         } else {
             alert("❌ 저장 실패: " + result.message);
             btn.disabled = false;

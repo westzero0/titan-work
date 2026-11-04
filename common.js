@@ -55,10 +55,10 @@ async function sendToGas(action, data) {
 }
 
 /**
- * 저장·불러오기 실패는 말없이 넘기지 말고 화면 아래에 빨간 토스트로 알린다 (누르면 닫힘, 7초 뒤 자동 닫힘)
+ * 화면 아래 토스트 (누르면 닫힘). 실패는 빨강(7초), 성공·안내는 초록(2.5초).
+ * 저장·불러오기 실패는 말없이 넘기지 말고 toastErr로, 확인 버튼이 필요 없는 성공 안내는 alert 대신 toastOk로 알린다.
  */
-function toastErr(msg) {
-  console.error(msg);
+function showToast(msg, bg, ms, role) {
   try {
     let box = document.getElementById('err-toast-box');
     if (!box) {
@@ -68,13 +68,22 @@ function toastErr(msg) {
       document.body.appendChild(box);
     }
     const t = document.createElement('div');
-    t.setAttribute('role', 'alert');
+    t.setAttribute('role', role);
     t.textContent = msg;
-    t.style.cssText = 'max-width:460px; background:#b91c1c; color:#fff; padding:12px 16px; border-radius:10px; font-size:0.9rem; font-weight:600; line-height:1.4; box-shadow:0 6px 20px rgba(0,0,0,0.3); pointer-events:auto; cursor:pointer; word-break:keep-all; overflow-wrap:break-word; white-space:pre-line;';
+    t.style.cssText = 'max-width:460px; background:' + bg + '; color:#fff; padding:12px 16px; border-radius:10px; font-size:0.9rem; font-weight:600; line-height:1.4; box-shadow:0 6px 20px rgba(0,0,0,0.3); pointer-events:auto; cursor:pointer; word-break:keep-all; overflow-wrap:break-word; white-space:pre-line;';
     t.onclick = () => t.remove();
     box.appendChild(t);
-    setTimeout(() => t.remove(), 7000);
+    setTimeout(() => t.remove(), ms);
   } catch (_) { alert(msg); }
+}
+
+function toastErr(msg) {
+  console.error(msg);
+  showToast(msg, '#b91c1c', 7000, 'alert');
+}
+
+function toastOk(msg) {
+  showToast(msg, '#15803d', 2500, 'status');
 }
 
 /** Date → 'YYYY-MM-DD' (기기 시간대 기준) */
