@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     
     <meta name="theme-color" content="#E60012" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#E60012" media="(prefers-color-scheme: dark)">
@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="192.png">
 
-    <title>타이탄 일보 v4.1</title>
+    <title>타이탄 일보 v4.2</title>
     
     <style>
       :root { --primary: #2563eb; --bg: #f8fafc; --text: #1e293b; --chip-bg: #f1f5f9; }
@@ -22,7 +22,8 @@ body {
     background: var(--bg); 
     color: var(--text); 
     margin: 0; padding: 0;
-    padding-bottom: 100px; /* 내비바 공간 */
+    padding-bottom: calc(100px + env(safe-area-inset-bottom)); /* 내비바 공간 */
+    touch-action: manipulation; /* 더블탭 확대 지연 제거 */
 }
 
 .container { max-width: 500px; margin: auto; padding: 15px; }
@@ -44,8 +45,8 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
 /* 2. 칩(Chip) 관리 UI */
 .chip-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; }
 .chip-input-group { display: flex; flex: 1; gap: 5px; }
-.chip-input-group input { margin-bottom: 0; flex: 1; padding: 8px; font-size: 0.9rem; }
-.add-btn { background: #334155; color: white; border: none; padding: 8px 12px; border-radius: 8px; font-size: 0.8rem; white-space: nowrap; cursor: pointer; }
+.chip-input-group input { margin-bottom: 0; flex: 1; padding: 8px; min-height: 44px; font-size: 1rem; }
+.add-btn { background: #334155; color: white; border: none; padding: 0 14px; min-height: 44px; border-radius: 8px; font-size: 0.85rem; white-space: nowrap; cursor: pointer; }
 .del-mode-btn { color: #ef4444; font-size: 0.8rem; cursor: pointer; white-space: nowrap; font-weight: bold; }
 .chip-container { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; min-height: 20px; }
 .chip { padding: 8px 14px; background: var(--chip-bg); border-radius: 20px; font-size: 0.9rem; cursor: pointer; border: 1px solid #e2e8f0; transition: 0.2s; }
@@ -53,8 +54,9 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
 .chip.delete-target { background: #fee2e2; color: #ef4444; border: 1px dashed #ef4444; }
 
 /* 3. 하단 네비 및 스플래시 */
-.bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; height: 60px; background: white; display: flex; border-top: 1px solid #e2e8f0; z-index: 1000; }
+.bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; height: calc(60px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; background: white; display: flex; border-top: 1px solid #e2e8f0; z-index: 1000; }
 .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.8rem; color: #64748b; cursor: pointer; }
+.nav-item:active { background: #f1f5f9; }
 .nav-item.active { color: var(--primary); font-weight: bold; }
 
 #splash-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: #E60012; display: flex; justify-content: center; align-items: center; z-index: 9999; transition: opacity 0.5s ease-out; }
@@ -96,10 +98,11 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
 
 /* 7. 모달(팝업) 시스템 */
 .modal {
+    overscroll-behavior: contain;
     display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
     background: rgba(0, 0, 0, 0.5); z-index: 10000; align-items: center; justify-content: center;
 }
-.modal-content { background: white; width: 90%; max-width: 380px; border-radius: 20px; padding: 20px; max-height: 85vh; overflow-y: auto; position: relative; }
+.modal-content { background: white; width: 90%; max-width: 380px; border-radius: 20px; padding: 20px; max-height: 85vh; overflow-y: auto; overscroll-behavior: contain; position: relative; }
 
 /* 동기화 토스트 */
 #sync-toast {
@@ -122,7 +125,7 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
 /* 📦 9. 자재 직접 입력 팝업 전용 스타일 (누락 복구) */
 .modal-overlay { 
     display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
-    background: rgba(0,0,0,0.5); z-index: 10000; align-items: center; justify-content: center; 
+    background: rgba(0,0,0,0.5); z-index: 10000; overscroll-behavior: contain; align-items: center; justify-content: center; 
 }
 .modal-box { 
     background: white; width: 90%; max-width: 350px; border-radius: 16px; 
@@ -154,7 +157,7 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
 <body>
     <div id="splash-screen">
         <div class="splash-content">
-            <img src="./192.png" alt="TITAN">
+            <img src="./192.png" alt="TITAN" width="192" height="192">
             <div class="loader"></div>
         </div>
     </div>
@@ -167,7 +170,7 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
         <option value="">👤 이름을 선택하세요</option>
     </select>
     
-    <input type="password" id="login-pw-input" class="input-field" placeholder="🔑 비밀번호 4자리" style="margin-bottom:20px; height:50px; text-align:center;">
+    <input type="password" inputmode="numeric" autocomplete="current-password" id="login-pw-input" class="input-field" placeholder="🔑 비밀번호 4자리" style="margin-bottom:20px; height:50px; text-align:center;">
     
     <button onclick="handleLogin()" id="login-btn" class="btn" style="height:55px; font-size:1.1rem;">로그인</button>
 </div>
@@ -200,7 +203,7 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
                 </div>
                 <div id="client-chips" class="chip-container"><span class="loading-text">데이터를 불러오는 중...</span></div>
                 <div class="chip-input-group" style="margin-top:10px;">
-                    <input type="text" id="add-client-input" placeholder="목록에 없으면 거래처 추가">
+                    <input type="text" autocomplete="off" id="add-client-input" placeholder="목록에 없으면 거래처 추가">
                     <button onclick="addTempClient()" class="add-btn">추가</button>
                 </div>
             </div> <div class="site-header" style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; margin-bottom: 8px;">
@@ -235,7 +238,7 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
                     <span onclick="toggleDelMode('member')" id="del-btn-member" class="del-mode-btn">🗑️ 삭제</span>
                 </div>
                 <div class="chip-input-group">
-                    <input type="text" id="add-member-input" placeholder="목록에 없으면 이름 추가 (내 폰에 저장)">
+                    <input type="text" autocomplete="off" id="add-member-input" placeholder="목록에 없으면 이름 추가 (내 폰에 저장)">
                     <button onclick="addItem('member')" class="add-btn">추가</button>
                 </div>
                 <div id="member-chips" class="chip-container"></div>
@@ -247,7 +250,7 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
                     <span onclick="toggleDelMode('car')" id="del-btn-car" class="del-mode-btn">🗑️ 삭제</span>
                 </div>
                 <div class="chip-input-group">
-                    <input type="text" id="add-car-input" placeholder="목록에 없으면 차량 추가 (내 폰에 저장)">
+                    <input type="text" autocomplete="off" id="add-car-input" placeholder="목록에 없으면 차량 추가 (내 폰에 저장)">
                     <button onclick="addItem('car')" class="add-btn">추가</button>
                 </div>
                 <div id="car-chips" class="chip-container"></div>
@@ -277,13 +280,13 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
                 </div>
                 <div id="expense-section-body" style="display:none; margin-top:14px;">
                     <label>💰 경비 금액</label>
-                    <input type="number" id="expAmount" placeholder="0">
+                    <input type="number" inputmode="numeric" min="0" id="expAmount" placeholder="0">
                     <div class="chip-header">
                         <label style="margin-bottom:0;">💳 경비 결제자</label>
                         <span onclick="toggleDelMode('payer')" id="del-btn-payer" class="del-mode-btn">🗑️ 삭제</span>
                     </div>
                     <div class="chip-input-group">
-                        <input type="text" id="add-payer-input" placeholder="이름 추가">
+                        <input type="text" autocomplete="off" id="add-payer-input" placeholder="이름 추가">
                         <button onclick="addItem('payer')" class="add-btn">추가</button>
                     </div>
                     <div id="payer-chips" class="chip-container"></div>
@@ -301,7 +304,7 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
                     <button type="button" onclick="showMoreSiteStatusLogs()" style="width:auto; margin:0; padding:6px 14px; background:white; border:1px solid #cbd5e1; border-radius:8px; color:#475569; font-size:0.8rem; cursor:pointer;">더보기</button>
                 </div>
                 <div style="display:flex; gap:6px; margin-top:10px;">
-                    <input type="text" id="site-status-log-input" placeholder="현장 상황을 남겨주세요 (예: 자재반입구 공사중)" style="flex:1; margin:0; padding:10px; font-size:0.85rem;">
+                    <input type="text" autocomplete="off" id="site-status-log-input" placeholder="현장 상황을 남겨주세요 (예: 자재반입구 공사중)" style="flex:1; margin:0; padding:10px; font-size:0.85rem;">
                     <button type="button" id="site-status-log-submit-btn" onclick="submitSiteStatusLog()" style="width:auto; margin:0; padding:0 16px; background:#334155; color:white; border:none; border-radius:8px; font-weight:bold; font-size:0.85rem; cursor:pointer;">등록</button>
                 </div>
             </div>
@@ -355,9 +358,9 @@ input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; borde
         <input type="text" id="modal-name" class="modal-input" placeholder="품명 (예: 전산볼트)">
         <div style="display:flex; gap:10px;">
             <input type="text" id="modal-unit" class="modal-input" placeholder="단위" value="개" style="width:50%;">
-            <input type="number" id="modal-price" class="modal-input" placeholder="단가 (선택)" style="width:50%;">
+            <input type="number" inputmode="numeric" min="0" id="modal-price" class="modal-input" placeholder="단가 (선택)" style="width:50%;">
         </div>
-        <input type="number" id="modal-qty" class="modal-input" placeholder="오늘 사용 수량" value="1">
+        <input type="number" inputmode="decimal" min="0" id="modal-qty" class="modal-input" placeholder="오늘 사용 수량" value="1">
 
         <label style="font-size:0.85rem; display:flex; align-items:center; gap:6px; margin-top:8px; color:#475569;">
             <input type="checkbox" id="modal-oneshot" style="width:18px; height:18px; accent-color:#f59e0b;">
