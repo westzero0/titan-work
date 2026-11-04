@@ -703,7 +703,7 @@
   <script src="common.js"></script>
   <script>
     // 관리자 화면 버전: admin.html·common.js를 고칠 때마다 이 숫자를 올리세요. 열려 있던 화면이 새 버전을 감지해 스스로 새로고침합니다.
-    const ADMIN_VERSION = "4";
+    const ADMIN_VERSION = "5";
     (async () => {
       try {
         const r = await fetch(location.pathname, { cache: 'reload' }); // 캐시를 건너뛰고 받아 캐시도 새로 채움
@@ -1605,7 +1605,15 @@ async function saveSchedule(mode) {
     }
 
 
+const savingNow = new Set();
 async function saveToGas(action, data) {
+    const key = action + JSON.stringify(data);
+    if (savingNow.has(key)) return false; // 같은 저장이 아직 진행 중이면 두 번째 클릭은 무시 (중복 저장 방지)
+    savingNow.add(key);
+    try { return await saveToGasOnce(action, data); } finally { savingNow.delete(key); }
+}
+
+async function saveToGasOnce(action, data) {
     try {
         const res = await fetch(GAS_URL, {
             method: 'POST',
