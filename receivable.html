@@ -34,7 +34,7 @@
   dialog h3 { margin: 0 0 4px; font-size: 16px; }
   dialog .sub { margin: 0 0 14px; color: var(--text-sub); font-size: 14.5px; }
   dialog .f { margin: 0 0 10px; }
-  dialog .f input { width: 100%; }
+  dialog .f input, dialog .f select { width: 100%; }
   dialog .row { display: flex; gap: 8px; }
   dialog .row .f { flex: 1; }
   dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
@@ -81,7 +81,6 @@
   <div id="box" class="msg">불러오는 중…</div>
 </div>
 
-<datalist id="clients"></datalist>
 <datalist id="methods"><option value="국민"><option value="신한"><option value="농협"><option value="현금"><option value="카드"></datalist>
 
 <dialog id="payDlg">
@@ -95,13 +94,13 @@
 </dialog>
 
 <dialog id="newDlg">
-  <h3>청구 등록</h3><p class="sub">거래처에 청구한 금액을 등록합니다. 세금계산서일은 나중에 입력해도 됩니다.</p>
-  <div class="f"><label class="lb" for="nClient">거래처</label><input id="nClient" list="clients"></div>
-  <div class="f"><label class="lb" for="nSite">현장</label><input id="nSite"></div>
+  <h3>청구 등록</h3><p class="sub">발행한 견적서를 고르면 거래처·현장·금액이 채워집니다. 견적 없이 청구할 때는 거래처·현장만 고르세요.</p>
+  <div class="f"><label class="lb" for="nQuote">견적서</label><select id="nQuote"><option value="">불러오는 중…</option></select></div>
+  <div class="f"><label class="lb" for="nClient">거래처</label><select id="nClient"></select></div>
+  <div class="f"><label class="lb" for="nSite">현장</label><select id="nSite"></select></div>
   <div class="row"><div class="f"><label class="lb" for="nTotal">청구금액(원)</label><input type="number" id="nTotal" min="1" inputmode="numeric"></div>
     <div class="f"><label class="lb" for="nBill">청구일</label><input type="date" id="nBill"></div></div>
-  <div class="row"><div class="f"><label class="lb" for="nTax">세금계산서일</label><input type="date" id="nTax"></div>
-    <div class="f"><label class="lb" for="nQuote">견적ID</label><input id="nQuote" placeholder="선택"></div></div>
+  <div class="f"><label class="lb" for="nTax">세금계산서일</label><input type="date" id="nTax"></div>
   <div class="foot"><button class="btn" data-close>취소</button><button class="btn btn-primary" id="newSave">청구 등록</button></div>
 </dialog>
 
@@ -143,7 +142,6 @@
     const months = [...new Set(list.map(i => (i.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
     const sel = $('mon'), keep = sel.value;
     sel.innerHTML = '<option value="">전체 기간</option>' + months.map(m => `<option value="${m}">${m}</option>`).join(''); sel.value = months.includes(keep) ? keep : '';
-    $('clients').innerHTML = [...new Set(list.map(i => i.client).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
 
     renderAging(open);
     let rows = list.filter(i => st === 'all' || (st === 'done' ? kindOf(i) === '완료' : kindOf(i) !== '완료'));
@@ -261,14 +259,56 @@
     catch (e) { alert('저장 실패: ' + e.message); } finally { b.disabled = false; }
   };
 
-  function openNew() { ['nClient', 'nSite', 'nTotal', 'nTax', 'nQuote'].forEach(k => $(k).value = ''); $('nBill').value = today(); $('newDlg').showModal(); $('nClient').focus(); }
+  // 청구 등록: 거래처·현장은 견적서 프로그램의 거래처 목록(getQuoteMaster), 견적서는 발행된 견적(getQuoteList)에서 고른다.
+  let master = null, quotes = [];
+  const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
+  function fillClients(sel) {
+    const names = (master ? master.clients.map(c => c.name) : []);
+    if (sel && !names.includes(sel)) names.push(sel); // 목록에 없는 견적 거래처도 고를 수 있게
+    $('nClient').innerHTML = opt('', '거래처 선택') + names.map(n => opt(n, n)).join('');
+    $('nClient').value = sel || '';
+  }
+  function fillSites(sel) {
+    const c = master && master.clients.find(x => x.name === $('nClient').value);
+    const names = (c && c.sites || []).map(x => x.name);
+    if (sel && !names.includes(sel)) names.push(sel);
+    $('nSite').innerHTML = opt('', $('nClient').value ? '현장 선택' : '거래처를 먼저 고르세요') + names.map(n => opt(n, n)).join('');
+    $('nSite').value = sel || '';
+  }
+  function fillQuotes() {
+    const billed = new Set(list.map(i => i.client + '\u0000' + i.site)); // 서버가 견적ID를 돌려주지 않아 거래처+현장으로 표시만 한다
+    $('nQuote').innerHTML = opt('', quotes.length ? '견적 없이 직접 입력' : '발행된 견적서 없음') + quotes.map((q, k) =>
+      opt(k, `${q.quoteNo || '번호 없음'} · ${q.client} ${q.site} · ${won(Number(q.total) || 0)}${billed.has(q.client + '\u0000' + q.site) ? ' (청구 있음)' : ''}`)).join('');
+  }
+  async function loadPick() {
+    try {
+      const [m, l] = await Promise.all([sendToGas('getQuoteMaster', {}), sendToGas('getQuoteList', {})]);
+      if (m.status === 'ERROR') throw new Error(m.message);
+      if (l.status === 'ERROR') throw new Error(l.message);
+      master = { clients: m.clients || [] };
+      quotes = (l.quotes || []).filter(q => q.status === '발행').sort((a, b) => String(b.quoteDate).localeCompare(String(a.quoteDate)));
+    } catch (e) { alert('거래처·견적 목록 불러오기 실패: ' + e.message); master = master || { clients: [] }; }
+    const c = $('nClient').value, s2 = $('nSite').value;
+    fillQuotes(); fillClients(c); fillSites(s2);
+  }
+  function openNew() {
+    ['nTotal', 'nTax'].forEach(k => $(k).value = ''); $('nBill').value = today();
+    fillClients(''); fillSites(''); if (master) fillQuotes();
+    $('newDlg').showModal(); $('nQuote').focus();
+    loadPick();
+  }
+  $('nQuote').onchange = () => {
+    const q = quotes[$('nQuote').value]; if (!q) return;
+    fillClients(q.client); fillSites(q.site); $('nTotal').value = Number(q.total) || '';
+  };
+  $('nClient').onchange = () => fillSites('');
   $('newBtn').onclick = openNew;
   $('newSave').onclick = async () => {
     const client = $('nClient').value.trim(), site = $('nSite').value.trim(), total = parseInt($('nTotal').value, 10);
-    if (!client || !site || !(total > 0)) return alert('거래처, 현장, 청구금액을 입력해 주세요.');
+    if (!client || !site || !(total > 0)) return alert('거래처, 현장, 청구금액을 넣어 주세요.');
     if (!confirm(client + ' ' + site + '\n청구금액 ' + won(total) + '을(를) 등록할까요?')) return;
     const b = $('newSave'); b.disabled = true; b.textContent = '등록 중…';
-    try { await call('addReceivable', { client, site, total, billDate: $('nBill').value, taxDate: $('nTax').value, quoteId: $('nQuote').value.trim() }); $('newDlg').close(); await load(); }
+    try { await call('addReceivable', { client, site, total, billDate: $('nBill').value, taxDate: $('nTax').value, quoteId: (quotes[$('nQuote').value] || {}).quoteId || '' }); $('newDlg').close(); await load(); }
     catch (e) { alert('등록 실패: ' + e.message); } finally { b.disabled = false; b.textContent = '청구 등록'; }
   };
 
