@@ -88,6 +88,14 @@
   #gs .it .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #gs .it .sb { margin-left: auto; flex-shrink: 0; font-size: 14px; color: var(--text-sub); }
   #gs .msg { padding: 16px 20px; color: var(--text-sub); font-size: 15px; }
+  /* 오늘 인력 배치 */
+  #crew .tbl td { vertical-align: top; }
+  #crew .sh { display: inline-block; min-width: 22px; text-align: center; padding: 1px 6px; border-radius: 6px; font-size: 13px; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
+  #crew .sh.야 { background: #e5e7eb; color: #3b4252; } #crew .sh.조 { background: var(--warn-soft); color: var(--warn); }
+  #crew .dup { color: var(--danger); font-weight: 700; }
+  #crew .line { margin: 10px 2px 0; font-size: 14.5px; color: var(--text-sub); }
+  #crew .line b { color: var(--text); font-weight: 600; }
+  #crew .line.idle b { color: var(--warn); }
   #dash h2, #soon h2 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
 </style>
 </head>
@@ -111,6 +119,8 @@
         <div class="kpi"><div class="lb">견적 누계</div><div class="v" id="k3">…</div><div class="sub" id="k3s"></div></div>
         <div class="kpi"><div class="lb">미수금</div><div class="v red" id="k4">…</div><div class="sub" id="k4s"></div></div>
       </div>
+      <div class="sec"><h3>오늘 인력 배치</h3><a data-go="sched">일정 열기</a></div>
+      <div id="crew"><div class="empty">불러오는 중…</div></div>
       <div class="sec"><h3>활성 현장</h3><a data-go="trade">거래처·현장 열기</a></div>
       <div class="sites" id="siteCards"><div class="empty">불러오는 중…</div></div>
       <div class="sec"><h3>최근 견적서</h3><a data-go="quote">견적서 열기</a></div>
@@ -207,6 +217,7 @@ function paint() {
     : '오늘 확인할 일이 ' + todo + '건 있습니다. 버튼을 누르면 해당 화면으로 이동합니다.';
   $('hello').textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 현황';
   paintSites();
+  paintCrew();
   const q = D.quotes;
   $('qBody').innerHTML = !q ? '<tr><td colspan="6" class="empty">…</td></tr>'
     : q.length ? q.map(x => `<tr><td>${esc(x.quoteNo || '(작성중)')}</td><td>${esc(x.client)}</td><td>${esc(x.site)}</td><td>${esc(x.quoteDate)}</td><td class="n">${won(x.total)}</td><td><span class="badge ${esc(x.status)}">${esc(x.status)}</span></td></tr>`).join('')
@@ -248,6 +259,48 @@ async function loadSites() {
   } catch (e) { /* 저장된 이전 카드를 그대로 둔다 */ }
 }
 
+// ---- 오늘 인력 배치: 일정 목록(getScheduleList)과 직원 목록(getQuoteMaster)만으로 계산. 서버 변경 없음 ----
+// 한 사람이 같은 날 두 현장에 잡혀 있으면 빨간 글씨로, 어디에도 없는 직원은 '미배치'로 보여준다.
+const ymdOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const splitNames = t => String(t || '').split(',').map(x => x.trim()).filter(Boolean);
+function paintCrew() {
+  const el = $('crew'), C = D.crew;
+  if (!C) { el.innerHTML = '<div class="empty">…</div>'; return; }
+  const todayK = ymdOf(now);
+  const list = (C.sched || []).filter(s => String(s.date || '').split('T')[0].trim() === todayK);
+  const allOff = list.some(s => (s.client || '').trim() === '휴무' || (s.site || '').trim() === '휴무');
+  const jobs = list.filter(s => !((s.client || '').trim() === '휴무' || (s.site || '').trim() === '휴무') && (s.site || '').trim() && (s.site || '').trim() !== 'X');
+  const off = new Set(); list.forEach(s => splitNames(s.offWorkers).forEach(n => off.add(n)));
+  const cnt = {}; jobs.forEach(s => splitNames(s.workers).forEach(n => cnt[n] = (cnt[n] || 0) + 1));
+  const idle = (C.workers || []).filter(n => !cnt[n] && !off.has(n));
+  if (allOff) { el.innerHTML = '<div class="card empty">오늘은 전체 휴무로 등록되어 있습니다.</div>'; return; }
+  if (!jobs.length) {
+    el.innerHTML = '<div class="card empty">오늘 등록된 작업 일정이 없습니다.' + (C.workers && C.workers.length ? ' 직원 ' + C.workers.length + '명 모두 미배치입니다.' : '') + '</div>';
+    return;
+  }
+  const who = s => splitNames(s.workers).map(n => cnt[n] > 1 ? '<span class="dup" title="오늘 다른 현장에도 배정됨">' + esc(n) + '</span>' : esc(n)).join(', ') || '<span style="color:var(--text-sub)">인원 미정</span>';
+  const dups = Object.keys(cnt).filter(n => cnt[n] > 1);
+  el.innerHTML = '<table class="tbl"><thead><tr><th>근무</th><th>현장</th><th>거래처</th><th>투입 인원</th><th>차량</th><th>공정</th></tr></thead><tbody>'
+    + jobs.map(s => `<tr><td><span class="sh ${esc(s.shift || '주')}">${esc(s.shift || '주')}</span></td><td><b>${esc(s.site)}</b></td><td>${esc(s.client)}</td><td>${who(s)} <span style="color:var(--text-sub)">(${splitNames(s.workers).length}명)</span></td><td>${esc(s.car || '-')}</td><td>${esc(s.content || '-')}</td></tr>`).join('')
+    + '</tbody></table>'
+    + '<p class="line">투입 <b>' + Object.keys(cnt).length + '명</b> · 휴무 <b>' + off.size + '명</b>' + (off.size ? ' (' + [...off].map(esc).join(', ') + ')' : '') + '</p>'
+    + (idle.length ? '<p class="line idle">미배치 <b>' + idle.length + '명</b>: ' + idle.map(esc).join(', ') + '</p>' : '')
+    + (dups.length ? '<p class="line"><span class="dup">두 현장에 겹쳐 잡힌 사람: ' + dups.map(esc).join(', ') + '</span></p>' : '');
+}
+async function loadCrew() {
+  const todayK = ymdOf(now);
+  // 일정 화면이 저장해 둔 목록이 있으면 먼저 그린다
+  if (!D.crew) { try { const s = JSON.parse(store.get('titan_schedules') || 'null'); if (Array.isArray(s)) { D.crew = { sched: s.filter(x => String(x.date || '').split('T')[0].trim() === todayK), workers: [] }; paintCrew(); } } catch (e) {} }
+  try {
+    const r = await sendToGas('getScheduleList', {});
+    if (!Array.isArray(r)) throw new Error('x');
+    const m = await sendToGas('getQuoteMaster', {});
+    // 오늘 줄만 저장해 캐시를 작게 유지한다
+    D.crew = { sched: r.filter(s => String(s.date || '').split('T')[0].trim() === todayK), workers: ((m && m.workers) || []).map(w => w.name).filter(Boolean) };
+    store.set(CACHE_KEY, JSON.stringify(D)); paintCrew();
+  } catch (e) { if (!D.crew) $('crew').innerHTML = '<div class="empty">오늘 일정을 불러오지 못했습니다.</div>'; }
+}
+
 async function loadDash() {
   try { Object.assign(D, JSON.parse(store.get(CACHE_KEY) || '{}')); } catch (e) {}
   paint();
@@ -259,7 +312,7 @@ async function loadDash() {
     const q = await sendToGas('getHomeQueue', {});
     if (q && q.status === 'SUCCESS') {
       ['gongsu', 'logCnt', 'unconfirmed', 'receivable', 'receivableCnt', 'sites', 'clients', 'dueSoon', 'quoteSum', 'quoteCnt', 'quotes'].forEach(k => { if (q[k] != null) D[k] = q[k]; });
-      save(); loadSites(); return;
+      save(); loadSites().then(loadCrew); return;
     }
   } catch (e) { /* 아래 기존 방식으로 */ }
   // 동시에 여러 개를 보내면 구글이 가끔 오류 페이지를 돌려줘서 하나씩 순서대로 요청한다 (읽기 전용 동작만 사용)
@@ -302,7 +355,7 @@ async function loadDash() {
     })
   ];
   for (const f of steps) { try { await f(); save(); } catch (e) { /* 실패하면 저장된 이전 값을 그대로 둔다 */ } }
-  loadSites();
+  loadSites().then(loadCrew);
 }
 
 // ---- 전역 검색: 이미 있는 목록 3개(현장·견적·수금)를 한 번 받아 두고 브라우저에서 찾는다. 서버 변경 없음 ----
