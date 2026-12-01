@@ -72,6 +72,8 @@ let kind = 'worker', filt = '재직', workers = [], vehicles = [], sel = null, c
 // 서버 응답이 문자열이면 'SUCCESS' 또는 안내 문구, 객체면 status/res
 const okRes = r => !(r && (r.status === 'ERROR' || r.res === 'ERROR')) && !/ERROR|실패/.test(typeof r === 'string' ? r : '');
 const say = (t, k) => { const m = $('msg'); if (m) { m.textContent = t; m.className = k || ''; } };
+// 휴대폰 번호: 시트가 숫자로 저장해 앞 0이 빠진 값(1099444484)을 되살리고 010-1234-5678 꼴로 맞춘다. 하이픈이 있어야 시트가 다시 숫자로 바꾸지 않는다.
+const fmtPhone = v => { let d = String(v || '').replace(/\D/g, ''); if (/^1\d{8,9}$/.test(d)) d = '0' + d; if (!/^01\d{8,9}$/.test(d)) return String(v || '').trim(); return d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6); };
 const errText = r => typeof r === 'string' ? r : ((r && r.message) || '실패');
 
 // 비밀번호는 화면에 쓰지 않는다: 서버가 같이 보내주지만 여기서는 버린다
@@ -80,7 +82,7 @@ async function load() {
     sendToGas('getAllWorkerInfo', {}).catch(() => null),
     sendToGas('getVehicles', {}).catch(() => null),
   ]);
-  if (Array.isArray(w)) workers = w.map(x => ({ name: x.name, role: x.role, status: x.status, phone: x.phone, address: x.address, rate: x.rate, showInApp: x.showInApp }));
+  if (Array.isArray(w)) workers = w.map(x => ({ name: x.name, role: x.role, status: x.status, phone: fmtPhone(x.phone), address: x.address, rate: x.rate, showInApp: x.showInApp }));
   else if (!workers.length) $('rows').innerHTML = '<tr><td class="empty err">직원 목록을 불러오지 못했습니다.</td></tr>';
   if (Array.isArray(v)) vehicles = v;
   if (sel && !(kind === 'worker' ? workers : vehicles).some(x => x.name === sel)) sel = null;
@@ -159,7 +161,7 @@ function panel() {
         if (rate === '' || !(Number(rate) >= 0)) { say('일당을 숫자로 넣어 주세요.', 'err'); return; }
         if (Number(rate) !== (Number(w.rate) || 0) && !confirm(`${w.name} 일당을 ${won(w.rate || 0)} → ${won(Number(rate))}(으)로 바꿀까요?
 ${$('ef').value}부터 적용됩니다.`)) return;
-        await run($('edGo'), () => sendToGas('adminUpdateWorker', { userName: w.name, role: $('er').value, rate, rateFrom: $('ef').value, phone: $('ep').value.trim(), address: $('ea').value.trim() }), '저장했습니다.', async () => { editName = null; await load(); });
+        await run($('edGo'), () => sendToGas('adminUpdateWorker', { userName: w.name, role: $('er').value, rate, rateFrom: $('ef').value, phone: fmtPhone($('ep').value), address: $('ea').value.trim() }), '저장했습니다.', async () => { editName = null; await load(); });
       };
     }
     $('pwGo').onclick = async () => {
@@ -206,7 +208,7 @@ async function add() {
   if (kind === 'worker') {
     const pw = $('nw').value.trim();
     if (!pw) { say('초기 비밀번호를 입력해 주세요.', 'err'); return; }
-    call = () => sendToGas('adminAddWorker', { name: n, role: $('nr').value, rate: $('nt').value, pw, phone: $('np').value.trim(), address: $('na').value.trim() });
+    call = () => sendToGas('adminAddWorker', { name: n, role: $('nr').value, rate: $('nt').value, pw, phone: fmtPhone($('np').value), address: $('na').value.trim() });
   } else call = () => sendToGas('addVehicle', { name: n });
   await run($('addGo'), call, '', async () => { creating = false; sel = n; filt = 'all'; document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x.dataset.s === 'all')); await load(); });
 }
