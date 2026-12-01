@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>통계</title>
+<link rel="stylesheet" href="pc.css">
+<style>
+  body { margin: 0; padding: 32px 40px 56px; }
+  .wrap { max-width: 1120px; }
+  .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 20px; }
+  .tools .sp { flex: 1; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 18px; }
+  .kpi .lb { font-size: 14.5px; color: var(--text-sub); }
+  .kpi .v { margin-top: 4px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kpi .v small { font-size: 15px; font-weight: 500; color: var(--text-sub); margin-left: 3px; }
+  .sec { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 28px 0 10px; }
+  .sec h3 { margin: 0; font-size: 16px; }
+  .sec p { margin: 0; color: var(--text-sub); font-size: 14px; }
+  .meter { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+  .meter i { display: block; height: 8px; border-radius: 4px; background: var(--accent); }
+  .meter span { font-size: 13.5px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
+  td small { color: var(--text-sub); margin-left: 4px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 960px) { .two { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="page-head"><div><h2>통계</h2><p>작업일보에 적힌 공수를 현장별·직원별로 묶어 봅니다. 인건비는 공수 × 지금 등록된 일당으로 계산한 추정값입니다.</p></div></div>
+  <div class="tools">
+    <input type="month" id="month" aria-label="조회 월">
+    <button class="btn btn-primary" id="show">조회</button>
+    <span class="sp"></span>
+    <button class="btn" id="trendBtn" title="최근 6개월을 한 달씩 차례로 불러옵니다">최근 6개월 추이</button>
+  </div>
+  <div id="out" class="msg">월을 고르고 조회를 누르세요.</div>
+  <div id="trend"></div>
+</div>
+<script src="common.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const won = n => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
+  const r2 = n => Math.round(n * 100) / 100;
+  const now = new Date();
+  const ymOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  $('month').value = ymOf(now);
+
+  let rates = null; // 직원 이름 → {dayRate, role}
+  async function getRates() {
+    if (rates) return rates;
+    const m = await sendToGas('getQuoteMaster', {});
+    if (m.status === 'ERROR') throw new Error(m.message);
+    rates = Object.fromEntries((m.workers || []).map(w => [w.name, { rate: Number(w.dayRate) || 0, role: w.role || '' }]));
+    return rates;
+  }
+  async function getMonth(month) {
+    const g = await sendToGas('getGongsuMatrix', { month });
+    if (g.status === 'ERROR') throw new Error(g.message);
+    return g.rows || [];
+  }
+
+  // 한 달 치 일보 줄 → 현장별·직원별 묶음
+  function crunch(rows, R) {
+    const site = {}, man = {}, noRate = new Set();
+    let tg = 0, tm = 0;
+    rows.forEach(r => Object.entries(r.workerValues || {}).forEach(([n, v]) => {
+      const day = Number(v.day) || 0, night = Number(v.night) || 0, g = day + night; if (!g) return;
+      const rate = R[n] ? R[n].rate : 0; if (!rate) noRate.add(n);
+      const amt = g * rate; tg += g; tm += amt;
+      const key = (r.client || '') + '\u0001' + (r.site || '');
+      const s = site[key] || (site[key] = { client: r.client || '', site: r.site || '(현장 없음)', days: new Set(), men: new Set(), g: 0, amt: 0 });
+      s.days.add(r.date); s.men.add(n); s.g += g; s.amt += amt;
+      const m = man[n] || (man[n] = { days: new Set(), day: 0, night: 0, amt: 0, sites: {} });
+      m.days.add(r.date); m.day += day; m.night += night; m.amt += amt; m.sites[s.site] = (m.sites[s.site] || 0) + g;
+    }));
+    return { site: Object.values(site).sort((a, b) => b.g - a.g), man, tg, tm, noRate };
+  }
+
+  const meter = (v, max) => `<div class="meter"><i style="width:${max ? Math.max(2, Math.round(v / max * 100)) : 0}px"></i><span>${max ? Math.round(v / max * 100) : 0}%</span></div>`;
+
+  $('show').onclick = async () => {
+    const month = $('month').value; if (!month) return toastErr('월을 선택해 주세요.');
+    const out = $('out'); out.className = 'msg'; out.textContent = '불러오는 중…';
+    try {
+      const [R, rows] = [await getRates(), await getMonth(month)]; // 동시에 보내면 구글이 가끔 오류를 돌려줘서 차례로
+      const c = crunch(rows, R);
+      if (!c.tg) { out.textContent = month + '에는 공수 기록이 없습니다.'; return; }
+      const names = Object.keys(c.man).sort((a, b) => (c.man[b].day + c.man[b].night) - (c.man[a].day + c.man[a].night));
+      const maxS = c.site.length ? c.site[0].g : 0;
+      let h = `<div class="kpis">
+        <div class="kpi"><div class="lb">총 공수</div><div class="v">${r2(c.tg).toLocaleString()}<small>공수</small></div></div>
+        <div class="kpi"><div class="lb">인건비 추정</div><div class="v">${won(c.tm)}</div></div>
+        <div class="kpi"><div class="lb">투입 현장</div><div class="v">${c.site.length}<small>곳</small></div></div>
+        <div class="kpi"><div class="lb">일한 인원</div><div class="v">${names.length}<small>명</small></div></div></div>`;
+      if (c.noRate.size) h += `<p class="warn">일당이 없는 직원이 있어 인건비가 적게 나옵니다: ${[...c.noRate].map(esc).join(', ')}</p>`;
+      h += `<div class="sec"><h3>현장별 투입</h3><p>공수가 많은 순. 비중은 가장 많은 현장 대비</p></div>
+        <table class="tbl"><thead><tr><th>현장</th><th>거래처</th><th class="n">작업일</th><th class="n">연인원</th><th class="n">공수</th><th class="n">인건비 추정</th><th>비중</th></tr></thead><tbody>`
+        + c.site.map(s => `<tr><td>${esc(s.site)}</td><td>${esc(s.client)}</td><td class="n">${s.days.size}일</td><td class="n">${s.men.size}명</td><td class="n">${r2(s.g)}</td><td class="n">${won(s.amt)}</td><td>${meter(s.g, maxS)}</td></tr>`).join('')
+        + `</tbody><tfoot><tr><td colspan="4">합계</td><td class="n">${r2(c.tg)}</td><td class="n">${won(c.tm)}</td><td></td></tr></tfoot></table>`;
+      h += `<div class="sec"><h3>직원별 투입</h3><p>주로 간 현장은 공수가 가장 많은 곳</p></div>
+        <table class="tbl"><thead><tr><th>직원</th><th class="n">근무일</th><th class="n">주간</th><th class="n">야간</th><th class="n">합계 공수</th><th class="n">인건비 추정</th><th>주로 간 현장</th></tr></thead><tbody>`
+        + names.map(n => { const m = c.man[n], top = Object.entries(m.sites).sort((a, b) => b[1] - a[1])[0];
+            return `<tr><td>${esc(n)}<small>${esc(R[n] ? R[n].role : '')}</small></td><td class="n">${m.days.size}일</td><td class="n">${r2(m.day)}</td><td class="n">${r2(m.night)}</td><td class="n"><b>${r2(m.day + m.night)}</b></td><td class="n">${won(m.amt)}</td><td>${esc(top ? top[0] : '')}${Object.keys(m.sites).length > 1 ? ` <small>외 ${Object.keys(m.sites).length - 1}곳</small>` : ''}</td></tr>`; }).join('')
+        + '</tbody></table>';
+      out.className = ''; out.innerHTML = h;
+    } catch (e) { out.className = 'msg err'; out.textContent = '불러오기 실패: ' + e.message; }
+  };
+
+  // 최근 6개월: 한 달씩 차례로 받아 월별 합계를 쌓는다 (서버 변경 없이 기존 getGongsuMatrix 반복)
+  $('trendBtn').onclick = async () => {
+    const box = $('trend'), b = $('trendBtn'); b.disabled = true;
+    const months = []; for (let i = 5; i >= 0; i--) months.push(ymOf(new Date(now.getFullYear(), now.getMonth() - i, 1)));
+    const res = [];
+    const paint = () => {
+      const max = Math.max(1, ...res.map(x => x.tg || 0));
+      box.innerHTML = `<div class="sec"><h3>최근 6개월 추이</h3><p>${res.length < months.length ? '불러오는 중… ' + res.length + '/' + months.length : '인건비는 지금 일당 기준'}</p></div>
+        <table class="tbl"><thead><tr><th>월</th><th class="n">공수</th><th class="n">인건비 추정</th><th class="n">현장</th><th class="n">인원</th><th>공수 비교</th></tr></thead><tbody>`
+        + res.map(x => x.err ? `<tr><td>${x.m}</td><td colspan="5" class="err">불러오기 실패: ${esc(x.err)}</td></tr>`
+          : `<tr><td>${x.m}</td><td class="n">${r2(x.tg).toLocaleString()}</td><td class="n">${won(x.tm)}</td><td class="n">${x.sites}곳</td><td class="n">${x.men}명</td><td>${meter(x.tg, max)}</td></tr>`).join('')
+        + '</tbody></table>';
+    };
+    paint();
+    try {
+      const R = await getRates();
+      for (const m of months) {
+        try { const c = crunch(await getMonth(m), R); res.push({ m, tg: c.tg, tm: c.tm, sites: c.site.length, men: Object.keys(c.man).length }); }
+        catch (e) { res.push({ m, err: e.message }); }
+        paint();
+      }
+    } catch (e) { toastErr('직원 일당을 불러오지 못했어요: ' + e.message); }
+    b.disabled = false;
+  };
+
+  $('show').click();
+</script>
+</body>
+</html>
