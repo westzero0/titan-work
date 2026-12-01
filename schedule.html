@@ -53,6 +53,9 @@
   .cp:hover { border-color: var(--text-sub); }
   .cp.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
   .cp.off.on { background: var(--danger-soft); border-color: #e9a3a6; color: var(--danger); }
+  .cp.busy { border-style: dashed; border-color: var(--warn); }
+  .cp.busy::after { content: " ·" attr(data-at); font-size: 13px; font-weight: 400; color: var(--warn); }
+  .busy-note { margin: 6px 0 0; font-size: 13.5px; color: var(--warn); }
   .acts { display: flex; gap: 8px; margin-top: 16px; }
   .acts .btn-primary { flex: 1; }
   #msg { min-height: 18px; margin-top: 10px; font-size: 14.5px; color: var(--text-sub); }
@@ -134,7 +137,20 @@ function sync() { // 화면에 적힌 값을 F 에 옮겨 두면 칩을 눌러 �
   F.allOff = $('fall').checked; F.note = $('fnote').value;
   if (!F.allOff) { F.client = $('fcl').value; F.site = $('fsi').value; F.car = $('fcar').value; F.content = $('fct').value; }
 }
-const chips = (all, set, cls) => all.map(n => `<button type="button" class="cp ${cls} ${set.has(n) ? 'on' : ''}" data-n="${esc(n)}">${esc(n)}</button>`).join('');
+const chips = (all, set, cls, busy) => all.map(n => {
+  const b = busy && busy[n];
+  return `<button type="button" class="cp ${cls} ${set.has(n) ? 'on' : ''}${b ? ' busy' : ''}" data-n="${esc(n)}"${b ? ` data-at="${esc(b[0].site)}" title="${esc(b.map(x => x.date.slice(5) + ' ' + x.site).join(', '))}에 이미 배정됨"` : ''}>${esc(n)}</button>`;
+}).join('');
+// 겹침 확인: 주어진 날짜들에 이 일정(exceptRowId)을 뺀 다른 작업 일정에 잡힌 사람 → [{date, site}]
+function busyMap(dates, exceptRowId) {
+  const out = {};
+  sched.forEach(s => {
+    const d = dOf(s);
+    if (!dates.includes(d) || String(s.rowId) === String(exceptRowId || '') || isAllOff(s) || !(s.site || '').trim() || (s.site || '').trim() === 'X') return;
+    names(s.workers).forEach(n => (out[n] = out[n] || []).push({ date: d, site: s.site }));
+  });
+  return out;
+}
 function panel() {
   const p = $('panel');
   if (!F) {
@@ -151,6 +167,8 @@ function panel() {
   const vs = vehicles.map(v => v.name); if (F.car && !vs.includes(F.car)) vs.push(F.car);
   const opt = (arr, cur) => '<option value="">선택</option>' + arr.map(x => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
   const wn = workers.map(w => w.name);
+  const busy = F.date ? busyMap([F.date], F.rowId) : {};
+  const busyPicked = [...F.w].filter(n => busy[n]);
   p.innerHTML = `<h3>${F.rowId ? '일정 수정' : '일정 등록'}</h3>
     <div class="${F.rowId ? '' : 'row2'} f"><div><label class="lb" for="fdate">${F.rowId ? '날짜' : '시작일'}</label><input id="fdate" type="date" value="${esc(F.date)}"></div>
       ${F.rowId ? '' : `<div><label class="lb" for="fend">종료일 (여러 날)</label><input id="fend" type="date" value="${esc(F.endDate)}"></div>`}</div>
@@ -160,7 +178,7 @@ function panel() {
     <div class="f"><label class="lb">근무</label><div class="seg" id="fshift">${['주', '야', '조'].map(x => `<button type="button" data-s="${x}" class="${F.shift === x ? 'on' : ''}">${x}</button>`).join('')}</div></div>
     <div class="row2 f"><div><label class="lb" for="fcar">차량</label><select id="fcar">${opt(vs, F.car)}</select></div>
       <div><label class="lb" for="fct">공정</label><input id="fct" type="text" list="wl" value="${esc(F.content)}"><datalist id="wl">${works.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div></div>
-    <div class="f"><label class="lb">투입 인원 ${F.w.size}명</label><div class="chips" id="cw">${chips(wn.filter(n => !F.off.has(n)), F.w, '')}</div></div>`}
+    <div class="f"><label class="lb">투입 인원 ${F.w.size}명</label><div class="chips" id="cw">${chips(wn.filter(n => !F.off.has(n)), F.w, '', busy)}</div>${busyPicked.length ? `<p class="busy-note">${busyPicked.map(esc).join(', ')}: 같은 날 다른 현장에도 잡혀 있습니다.</p>` : ''}</div>`}
     <div class="f"><label class="lb">휴무자 ${F.off.size}명${F.allOff ? ' (비우면 전원)' : ''}</label><div class="chips" id="co">${chips(wn.filter(n => !F.w.has(n)), F.off, 'off')}</div></div>
     <div class="f"><label class="lb" for="fnote">전달사항</label><textarea id="fnote">${esc(F.note)}</textarea></div>
     <div class="acts"><button class="btn btn-primary" id="save">${F.rowId ? '수정' : '저장'}</button>${F.rowId ? '<button class="btn btn-danger" id="del">삭제</button>' : ''}<button class="btn" id="cancel">닫기</button></div><div id="msg"></div>`;
@@ -181,6 +199,11 @@ async function save() {
   // 같은 날 이미 있는 일정과 부딪히면 먼저 물어보고 지운다 (전체 휴무 <-> 작업 일정)
   const hit = sched.filter(s => dates.includes(dOf(s)) && String(s.rowId) !== String(F.rowId) && (F.allOff ? !isAllOff(s) && (s.site || '').trim() !== 'X' : isAllOff(s)));
   if (hit.length && !confirm(F.allOff ? `그 날짜에 등록된 작업 일정 ${hit.length}건이 있습니다. 모두 지우고 전체 휴무로 등록할까요?` : `그 날짜에 전체 휴무가 있습니다. 휴무를 취소하고 이 일정을 등록할까요?`)) return;
+  // 같은 사람이 같은 날 다른 현장에 이미 잡혀 있으면 한 번 묻는다 (오전·오후 나눠 가는 경우가 있어 막지는 않음)
+  if (!F.allOff && F.w.size) {
+    const busy = busyMap(dates, F.rowId), dup = [...F.w].filter(n => busy[n]);
+    if (dup.length && !confirm('다른 현장에도 잡혀 있는 사람이 있습니다.\n' + dup.map(n => n + ': ' + busy[n].map(x => x.date.slice(5) + ' ' + x.site).join(', ')).join('\n') + '\n\n그래도 저장할까요?')) return;
+  }
   $('save').disabled = true; say('저장 중');
   try {
     for (const s of hit) await call('deleteSchedule', { rowId: s.rowId });
@@ -230,6 +253,7 @@ $('panel').onclick = e => {
 $('panel').onchange = e => {
   if (e.target.id === 'fall') { sync(); panel(); }
   if (e.target.id === 'fcl') { sync(); F.site = ''; panel(); }
+  if (e.target.id === 'fdate') { sync(); panel(); drawCal(); } // 날짜가 바뀌면 겹침 표시를 다시 계산
 };
 $('prev').onclick = () => { month.setMonth(month.getMonth() - 1); drawCal(); };
 $('next').onclick = () => { month.setMonth(month.getMonth() + 1); drawCal(); };
