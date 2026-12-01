@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>현장 손익 보고서</title>
+<link rel="stylesheet" href="pc.css">
+<style>
+  body { margin: 0; padding: 32px 40px 56px; }
+  .wrap { max-width: 1240px; }
+  .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 16px; }
+  .tools .sp { flex: 1; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 18px; }
+  .kpi .lb { font-size: 14.5px; color: var(--text-sub); }
+  .kpi .v { margin-top: 4px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.n.neg { color: var(--danger); font-weight: 700; }
+  td.n.hi { color: var(--warn); font-weight: 700; }
+  td .cl { display: block; font-size: 13.5px; color: var(--text-sub); }
+  .note { color: var(--text-sub); font-size: 14px; margin: 12px 0 0; }
+  .note li { margin: 2px 0; }
+  .print-head { display: none; }
+  @media print {
+    body { padding: 0; background: #fff; }
+    .tools, .page-head p, #prog { display: none; }
+    .print-head { display: block; margin: 0 0 8px; font-size: 13px; color: #444; }
+    .tbl { font-size: 12px; } .tbl th, .tbl td { padding: 5px 6px; }
+    .kpi { padding: 8px 10px; } .kpi .v { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="page-head"><div><h2>현장 손익 보고서</h2><p>현장마다 견적·청구·수금 금액과, 같은 기간 작업일보 공수로 계산한 인건비를 나란히 봅니다. 자재비·경비는 아직 들어가지 않은 인건비 기준 간이 손익입니다.</p></div></div>
+  <div class="tools">
+    <label class="lb" for="span" style="margin:0">인건비 기간</label>
+    <select id="span"><option value="3">최근 3개월</option><option value="6" selected>최근 6개월</option><option value="12">최근 12개월</option></select>
+    <label style="display:flex;align-items:center;gap:6px;font-size:15px"><input type="checkbox" id="onlyLabor" style="min-height:0"> 인건비가 있는 현장만</label>
+    <button class="btn btn-primary" id="run">보고서 만들기</button>
+    <span class="msg" id="prog" style="padding:0"></span>
+    <span class="sp"></span>
+    <button class="btn" id="printBtn">인쇄</button>
+  </div>
+  <div class="print-head" id="printHead"></div>
+  <div id="out" class="msg">기간을 고르고 '보고서 만들기'를 누르세요. 달마다 공수를 차례로 불러오므로 몇십 초 걸릴 수 있습니다.</div>
+  <ul class="note">
+    <li>기준 매출 = 청구액이 있으면 청구액, 없으면 취소되지 않은 견적 합계.</li>
+    <li>인건비 = 선택한 기간의 공수 × 지금 등록된 직원 일당. 과거에 일당이 바뀌었으면 실제와 다를 수 있습니다.</li>
+    <li>현장은 거래처 이름 + 현장 이름(띄어쓰기 무시)이 같을 때 한 줄로 합칩니다. 이름이 다르게 적혀 있으면 따로 나옵니다.</li>
+  </ul>
+</div>
+<script src="common.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const won = n => Math.round(Number(n) || 0).toLocaleString('ko-KR');
+  const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+  const keyOf = (c, s) => norm(c) + '|' + norm(s);
+  const now = new Date();
+  const ymOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  let last = null; // 마지막으로 만든 결과(체크박스만 바꿀 때 다시 그리기용)
+
+  function row(map, c, s) {
+    const k = keyOf(c, s);
+    return map[k] || (map[k] = { client: String(c || '').trim(), site: String(s || '').trim() || '(현장 없음)', quote: 0, qn: 0, bill: 0, paid: 0, unpaid: 0, g: 0, labor: 0 });
+  }
+
+  $('run').onclick = async () => {
+    const b = $('run'); b.disabled = true;
+    const out = $('out'), prog = $('prog'), span = Number($('span').value);
+    const map = {}, fails = [];
+    try {
+      prog.textContent = '직원 일당 불러오는 중…';
+      const m = await sendToGas('getQuoteMaster', {});
+      if (m.status === 'ERROR') throw new Error(m.message);
+      const rate = Object.fromEntries((m.workers || []).map(w => [w.name, Number(w.dayRate) || 0]));
+
+      prog.textContent = '견적 불러오는 중…';
+      try {
+        const q = await sendToGas('getQuoteList', {});
+        if (q.status === 'ERROR') throw new Error(q.message);
+        (q.quotes || []).filter(x => x.status !== '취소').forEach(x => { const r = row(map, x.client, x.site); r.quote += Number(x.total) || 0; r.qn++; });
+      } catch (e) { fails.push('견적: ' + e.message); }
+
+      prog.textContent = '청구·수금 불러오는 중…';
+      try {
+        const rc = await sendToGas('getReceivables', {});
+        if (rc.res !== 'SUCCESS') throw new Error(rc.msg || '응답 오류');
+        (rc.data || []).forEach(i => { const r = row(map, i.client, i.site); r.bill += Number(i.totalAmount) || 0; r.paid += Number(i.paidAmount) || 0; r.unpaid += Number(i.unpaidAmount) || 0; });
+      } catch (e) { fails.push('수금: ' + e.message); }
+
+      // 동시에 보내면 구글이 가끔 오류 페이지를 돌려줘서 한 달씩 차례로
+      for (let i = span - 1; i >= 0; i--) {
+        const month = ymOf(new Date(now.getFullYear(), now.getMonth() - i, 1));
+        prog.textContent = '공수 불러오는 중… ' + month + ' (' + (span - i) + '/' + span + ')';
+        try {
+          const g = await sendToGas('getGongsuMatrix', { month });
+          if (g.status === 'ERROR') throw new Error(g.message);
+          (g.rows || []).forEach(rw => Object.entries(rw.workerValues || {}).forEach(([n, v]) => {
+            const x = (Number(v.day) || 0) + (Number(v.night) || 0); if (!x) return;
+            const r = row(map, rw.client, rw.site); r.g += x; r.labor += x * (rate[n] || 0);
+          }));
+        } catch (e) { fails.push(month + ' 공수: ' + e.message); }
+      }
+      const from = ymOf(new Date(now.getFullYear(), now.getMonth() - span + 1, 1)), to = ymOf(now);
+      last = { rows: Object.values(map), fails, from, to };
+      draw();
+      prog.textContent = fails.length ? '일부를 불러오지 못했습니다.' : '';
+    } catch (e) { out.className = 'msg err'; out.textContent = '보고서를 만들지 못했습니다: ' + e.message; prog.textContent = ''; }
+    b.disabled = false;
+  };
+
+  function draw() {
+    if (!last) return;
+    const out = $('out');
+    let rows = last.rows.filter(r => r.quote || r.bill || r.g);
+    if ($('onlyLabor').checked) rows = rows.filter(r => r.g > 0);
+    rows.forEach(r => { r.base = r.bill || r.quote; r.margin = r.base - r.labor; r.ratio = r.base ? r.labor / r.base : null; });
+    // 인건비 비율이 높은(손익이 나쁜) 현장부터
+    rows.sort((a, b) => (b.ratio == null ? (b.labor ? 9 : -1) : b.ratio) - (a.ratio == null ? (a.labor ? 9 : -1) : a.ratio) || b.labor - a.labor);
+    const T = rows.reduce((t, r) => { ['quote', 'bill', 'paid', 'unpaid', 'g', 'labor', 'base'].forEach(k => t[k] += r[k] || 0); return t; }, { quote: 0, bill: 0, paid: 0, unpaid: 0, g: 0, labor: 0, base: 0 });
+    $('printHead').textContent = '인건비 기간 ' + last.from + ' ~ ' + last.to + ' · 출력일 ' + new Date().toLocaleDateString('ko-KR');
+    if (!rows.length) { out.className = 'msg'; out.textContent = '표시할 현장이 없습니다.'; return; }
+    const pct = v => v == null ? '-' : Math.round(v * 100) + '%';
+    let h = (last.fails.length ? `<p class="err">불러오지 못한 자료: ${last.fails.map(esc).join(' / ')}</p>` : '')
+      + `<div class="kpis"><div class="kpi"><div class="lb">기준 매출 합계</div><div class="v">${won(T.base)}원</div></div>
+        <div class="kpi"><div class="lb">인건비 추정 합계</div><div class="v">${won(T.labor)}원</div></div>
+        <div class="kpi"><div class="lb">간이 손익</div><div class="v"${T.base - T.labor < 0 ? ' style="color:var(--danger)"' : ''}>${won(T.base - T.labor)}원</div></div>
+        <div class="kpi"><div class="lb">미수금</div><div class="v" style="color:var(--danger)">${won(T.unpaid)}원</div></div></div>`
+      + `<table class="tbl"><thead><tr><th>현장</th><th class="n">견적</th><th class="n">청구</th><th class="n">수금</th><th class="n">미수</th><th class="n">공수</th><th class="n">인건비 추정</th><th class="n">인건비 비율</th><th class="n">간이 손익</th></tr></thead><tbody>`
+      + rows.map(r => `<tr><td>${esc(r.site)}<span class="cl">${esc(r.client)}</span></td>
+          <td class="n">${r.quote ? won(r.quote) : '-'}</td><td class="n">${r.bill ? won(r.bill) : '-'}</td><td class="n">${r.paid ? won(r.paid) : '-'}</td>
+          <td class="n${r.unpaid > 0 ? ' neg' : ''}">${r.unpaid ? won(r.unpaid) : '-'}</td><td class="n">${r.g ? Math.round(r.g * 100) / 100 : '-'}</td>
+          <td class="n">${r.labor ? won(r.labor) : '-'}</td><td class="n${r.ratio != null && r.ratio > 0.5 ? ' hi' : ''}">${r.base ? pct(r.ratio) : (r.labor ? '매출 없음' : '-')}</td>
+          <td class="n${r.margin < 0 ? ' neg' : ''}">${won(r.margin)}</td></tr>`).join('')
+      + `</tbody><tfoot><tr><td>합계 ${rows.length}곳</td><td class="n">${won(T.quote)}</td><td class="n">${won(T.bill)}</td><td class="n">${won(T.paid)}</td><td class="n">${won(T.unpaid)}</td><td class="n">${Math.round(T.g * 100) / 100}</td><td class="n">${won(T.labor)}</td><td class="n">${T.base ? pct(T.labor / T.base) : '-'}</td><td class="n">${won(T.base - T.labor)}</td></tr></tfoot></table>`;
+    out.className = ''; out.innerHTML = h;
+  }
+  $('onlyLabor').onchange = draw;
+  $('printBtn').onclick = () => { if (!last) return toastErr('먼저 보고서를 만들어 주세요.'); window.print(); };
+</script>
+</body>
+</html>
