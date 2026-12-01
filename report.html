@@ -45,7 +45,7 @@
   <div id="out" class="msg">기간을 고르고 '보고서 만들기'를 누르세요. 달마다 공수를 차례로 불러오므로 몇십 초 걸릴 수 있습니다.</div>
   <ul class="note">
     <li>기준 매출 = 청구액이 있으면 청구액, 없으면 취소되지 않은 견적 합계.</li>
-    <li>인건비 = 선택한 기간의 공수 × 지금 등록된 직원 일당. 과거에 일당이 바뀌었으면 실제와 다를 수 있습니다.</li>
+    <li>인건비 = 달마다 공수 × 그 달에 적용된 직원 일당(일당 이력 반영, 퇴사자 포함). 야간도 공수 × 일당으로 셉니다(급여 정산의 야간 단가와 다를 수 있음).</li>
     <li>현장은 거래처 이름 + 현장 이름(띄어쓰기 무시)이 같을 때 한 줄로 합칩니다. 이름이 다르게 적혀 있으면 따로 나옵니다.</li>
   </ul>
 </div>
@@ -98,7 +98,7 @@
           if (g.status === 'ERROR') throw new Error(g.message);
           (g.rows || []).forEach(rw => Object.entries(rw.workerValues || {}).forEach(([n, v]) => {
             const x = (Number(v.day) || 0) + (Number(v.night) || 0); if (!x) return;
-            const r = row(map, rw.client, rw.site); r.g += x; r.labor += x * (rate[n] || 0);
+            const r = row(map, rw.client, rw.site); r.g += x; r.labor += x * ((g.dayRates && g.dayRates[n]) || rate[n] || 0);
           }));
         } catch (e) { fails.push(month + ' 공수: ' + e.message); }
       }

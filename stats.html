@@ -28,7 +28,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="page-head"><div><h2>통계</h2><p>작업일보에 적힌 공수를 현장별·직원별로 묶어 봅니다. 인건비는 공수 × 지금 등록된 일당으로 계산한 추정값입니다.</p></div></div>
+  <div class="page-head"><div><h2>통계</h2><p>작업일보에 적힌 공수를 현장별·직원별로 묶어 봅니다. 인건비는 공수 × 그 달에 적용된 일당(일당 이력 반영)으로 계산합니다.</p></div></div>
   <div class="tools">
     <input type="month" id="month" aria-label="조회 월">
     <button class="btn btn-primary" id="show">조회</button>
@@ -59,7 +59,8 @@
   async function getMonth(month) {
     const g = await sendToGas('getGongsuMatrix', { month });
     if (g.status === 'ERROR') throw new Error(g.message);
-    return g.rows || [];
+    const rows = g.rows || []; rows.dayRates = g.dayRates || {}; // 그 달 일당(단가이력·퇴사자 포함, Code.gs v133~)
+    return rows;
   }
 
   // 한 달 치 일보 줄 → 현장별·직원별 묶음
@@ -68,7 +69,7 @@
     let tg = 0, tm = 0;
     rows.forEach(r => Object.entries(r.workerValues || {}).forEach(([n, v]) => {
       const day = Number(v.day) || 0, night = Number(v.night) || 0, g = day + night; if (!g) return;
-      const rate = R[n] ? R[n].rate : 0; if (!rate) noRate.add(n);
+      const rate = (rows.dayRates && rows.dayRates[n]) || (R[n] ? R[n].rate : 0); if (!rate) noRate.add(n);
       const amt = g * rate; tg += g; tm += amt;
       const key = (r.client || '') + '\u0001' + (r.site || '');
       const s = site[key] || (site[key] = { client: r.client || '', site: r.site || '(현장 없음)', days: new Set(), men: new Set(), g: 0, amt: 0 });
@@ -116,7 +117,7 @@
     const res = [];
     const paint = () => {
       const max = Math.max(1, ...res.map(x => x.tg || 0));
-      box.innerHTML = `<div class="sec"><h3>최근 6개월 추이</h3><p>${res.length < months.length ? '불러오는 중… ' + res.length + '/' + months.length : '인건비는 지금 일당 기준'}</p></div>
+      box.innerHTML = `<div class="sec"><h3>최근 6개월 추이</h3><p>${res.length < months.length ? '불러오는 중… ' + res.length + '/' + months.length : '인건비는 달마다 그 달 일당 기준'}</p></div>
         <table class="tbl"><thead><tr><th>월</th><th class="n">공수</th><th class="n">인건비 추정</th><th class="n">현장</th><th class="n">인원</th><th>공수 비교</th></tr></thead><tbody>`
         + res.map(x => x.err ? `<tr><td>${x.m}</td><td colspan="5" class="err">불러오기 실패: ${esc(x.err)}</td></tr>`
           : `<tr><td>${x.m}</td><td class="n">${r2(x.tg).toLocaleString()}</td><td class="n">${won(x.tm)}</td><td class="n">${x.sites}곳</td><td class="n">${x.men}명</td><td>${meter(x.tg, max)}</td></tr>`).join('')
