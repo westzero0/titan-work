@@ -39,6 +39,13 @@
   dialog .row .f { flex: 1; }
   dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
   .link { background: none; border: 0; color: var(--accent); cursor: pointer; font-size: 14px; padding: 0; text-decoration: underline; }
+  /* 경과 구간표: 거래처 × (계산서 전 / 30일 이내 / 31~60 / 61~90 / 90일 초과) 미수금 */
+  #aging { margin: 0 0 20px; }
+  #aging summary { cursor: pointer; font-weight: 700; font-size: 15.5px; margin: 0 0 10px; }
+  #aging td.n.hot { color: var(--danger); font-weight: 700; }
+  #aging td.n.mid { color: var(--warn); font-weight: 700; }
+  #aging td.n.zero { color: #a3a9b4; }
+  #aging tr[data-c] { cursor: pointer; }
 </style>
 </head>
 <body>
@@ -55,6 +62,8 @@
     <div class="kpi"><div class="lb">이번 달 입금</div><div class="v" id="k4">…</div></div>
   </div>
 
+  <details id="aging" open><summary>경과 구간별 미수금</summary><div id="agingBox" class="msg" style="padding:8px 0">…</div></details>
+
   <div class="bar">
     <div class="seg" id="stSeg">
       <button data-st="open" class="on">미수·부분수금</button><button data-st="done">수금완료</button><button data-st="all">전체</button>
@@ -63,8 +72,10 @@
     <select id="sort" aria-label="정렬">
       <option value="age">경과일 긴 순</option><option value="amt">미수금 큰 순</option><option value="date">청구일 최근 순</option>
     </select>
+    <span id="fcTag"></span>
     <span class="sp"></span>
     <span class="msg" id="stat" style="padding:0"></span>
+    <button class="btn btn-sm" id="csvBtn" title="지금 표에 보이는 줄을 엑셀에서 열 수 있는 CSV 파일로 받습니다">CSV 내려받기</button>
   </div>
 
   <div id="box" class="msg">불러오는 중…</div>
@@ -108,10 +119,9 @@
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
-  let list = [], st = 'open', cur = null;
+  let list = [], st = 'open', cur = null, fc = '', shown = []; // fc: 구간표에서 고른 거래처, shown: 지금 표에 보이는 줄(CSV용)
   const kindOf = i => Number(i.unpaidAmount) <= 0 ? '완료' : Number(i.paidAmount) > 0 ? '부분' : '미수';
 
-  try { const c = JSON.parse(store.get('rcv_cache') || 'null'); if (Array.isArray(c)) { list = c; render(); } } catch (e) {}
 
   async function load() {
     try {
@@ -135,10 +145,14 @@
     sel.innerHTML = '<option value="">전체 기간</option>' + months.map(m => `<option value="${m}">${m}</option>`).join(''); sel.value = months.includes(keep) ? keep : '';
     $('clients').innerHTML = [...new Set(list.map(i => i.client).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
 
+    renderAging(open);
     let rows = list.filter(i => st === 'all' || (st === 'done' ? kindOf(i) === '완료' : kindOf(i) !== '완료'));
     if (sel.value) rows = rows.filter(i => (i.date || '').startsWith(sel.value));
+    if (fc) rows = rows.filter(i => (i.client || '(거래처 없음)') === fc);
+    $('fcTag').innerHTML = fc ? `<span class="badge">${esc(fc)}만 보기</span> <button class="link" id="fcClear">전체 거래처</button>` : '';
     const sort = $('sort').value;
     rows.sort((a, b) => sort === 'amt' ? b.unpaidAmount - a.unpaidAmount : sort === 'date' ? String(b.date).localeCompare(String(a.date)) : (b.ageDays == null ? -1 : b.ageDays) - (a.ageDays == null ? -1 : a.ageDays));
+    shown = rows;
 
     $('stat').textContent = rows.length + '건 표시';
     if (!rows.length) {
@@ -166,6 +180,41 @@
     });
     $('box').className = ''; $('box').innerHTML = h + '</tbody></table>';
   }
+
+  // 경과 구간표: 미수 청구를 계산서일 기준 경과일로 나눠 거래처별로 더한다. 계산서일이 없으면 '계산서 전'.
+  const BUCKETS = [['계산서 전', i => i.ageDays == null], ['30일 이내', i => i.ageDays != null && i.ageDays <= 30], ['31~60일', i => i.ageDays > 30 && i.ageDays <= 60], ['61~90일', i => i.ageDays > 60 && i.ageDays <= 90], ['90일 초과', i => i.ageDays > 90]];
+  const bucketCls = k => k >= 3 ? 'hot' : k === 2 ? 'mid' : '';
+  function renderAging(open) {
+    const box = $('agingBox');
+    if (!open.length) { box.className = 'msg'; box.textContent = '미수금이 없습니다.'; return; }
+    const by = {};
+    open.forEach(i => {
+      const c = i.client || '(거래처 없음)', a = by[c] || (by[c] = BUCKETS.map(() => 0));
+      const k = BUCKETS.findIndex(b => b[1](i)); if (k >= 0) a[k] += Number(i.unpaidAmount) || 0;
+    });
+    const tot = BUCKETS.map((_, k) => Object.values(by).reduce((s, a) => s + a[k], 0)), all = tot.reduce((s, v) => s + v, 0);
+    const cell = (v, k) => `<td class="n ${v ? bucketCls(k) : 'zero'}">${v ? won(v) : '-'}</td>`;
+    // 오래된 미수금이 많은 거래처부터
+    const names = Object.keys(by).sort((a, b) => (by[b][4] + by[b][3]) - (by[a][4] + by[a][3]) || by[b].reduce((s, v) => s + v, 0) - by[a].reduce((s, v) => s + v, 0));
+    box.className = '';
+    box.innerHTML = '<table class="tbl"><thead><tr><th>거래처</th>' + BUCKETS.map(b => `<th class="n">${b[0]}</th>`).join('') + '<th class="n">합계</th></tr></thead><tbody>'
+      + names.map(c => `<tr data-c="${esc(c)}" title="이 거래처만 아래 표에 보기"><td>${esc(c)}</td>${by[c].map(cell).join('')}<td class="n"><b>${won(by[c].reduce((s, v) => s + v, 0))}</b></td></tr>`).join('')
+      + '</tbody><tfoot><tr><td>합계</td>' + tot.map(v => `<td class="n">${won(v)}</td>`).join('') + `<td class="n">${won(all)}</td></tr>`
+      + '<tr><td>비율</td>' + tot.map(v => `<td class="n">${all ? Math.round(v / all * 100) : 0}%</td>`).join('') + '<td></td></tr></tfoot></table>';
+  }
+  $('agingBox').addEventListener('click', e => { const r = e.target.closest('tr[data-c]'); if (!r) return; fc = fc === r.dataset.c ? '' : r.dataset.c; render(); });
+  $('fcTag').addEventListener('click', e => { if (e.target.id === 'fcClear') { fc = ''; render(); } });
+
+  // CSV: 엑셀에서 한글이 깨지지 않게 BOM을 붙인다
+  function csvCell(v) { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  $('csvBtn').onclick = () => {
+    if (!shown.length) return toastErr('내려받을 줄이 없습니다.');
+    const head = ['거래처', '현장', '청구일', '세금계산서일', '경과일', '청구액', '수금액', '미수금', '상태'];
+    const lines = [head].concat(shown.map(i => [i.client, i.site, i.date, i.taxDate || '', i.ageDays == null ? '' : i.ageDays, i.totalAmount, i.paidAmount, i.unpaidAmount, { 미수: '미수금', 부분: '부분수금', 완료: '수금완료' }[kindOf(i)]]));
+    const blob = new Blob(['﻿' + lines.map(l => l.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '수금관리_' + today() + '.csv';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
 
   function detail(i) {
     const p = i.payments || [];
@@ -225,6 +274,8 @@
 
   $('stSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st = b.dataset.st; document.querySelectorAll('#stSeg button').forEach(x => x.classList.toggle('on', x === b)); render(); });
   $('mon').onchange = render; $('sort').onchange = render;
+  // 저장된 값으로 먼저 그린다 (아래 정의가 모두 끝난 뒤에 불러야 한다)
+  try { const c = JSON.parse(store.get('rcv_cache') || 'null'); if (Array.isArray(c)) { list = c; render(); } } catch (e) {}
   load();
 </script>
 </body>
