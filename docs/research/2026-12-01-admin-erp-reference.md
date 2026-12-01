@@ -1,8 +1,7 @@
 # 타이탄 관리자 화면 vs 업계 ERP·현장관리 제품 비교 (2026-12-01)
 
-> ⚠️ **출처 확인 상태: 웹에서 확인하지 못함.** 이 세션에서는 웹 검색·웹 페이지 열기 권한이 막혀 있어 아래 레퍼런스 페이지를 하나도 직접 열지 못했습니다.
-> 제품 이름과 공식 주소, 기능 설명은 **작성자(Claude)가 알고 있던 내용**입니다. 기능 이름·요금제별 제공 여부는 바뀌었을 수 있으니, 의사결정에 쓰기 전에 각 URL을 열어 한 번 확인해 주세요.
-> 확인한 항목은 표의 "확인" 칸에 ✅로 바꿔 두면 됩니다.
+> **출처 확인 상태: 2026-12-01 공식 사이트로 확인함(일부 항목은 미확인).** 처음 작성할 때는 웹 접근이 막혀 기억으로 채웠고, 이후 각 제품 공식 페이지를 열어 다시 확인했습니다. 표의 "확인" 칸에 확인 여부와 실제로 연 페이지를 적었습니다. 요금제별 제공 여부는 확인하지 않았습니다.
+> **고친 내용(기억과 달랐던 것):** ① Buildertrend '청구·입금' → 공식 페이지는 청구서 기능 설명 없이 '온라인 결제'만 소개. ② Jobber '배차·일정 보드' → '배차'라는 기능명은 없고 일정·캘린더와 지도 경로 배정(Map and Routing)·GPS 추적으로 소개. ③ Fieldwire '점검표 양식' → 홈페이지는 '점검(inspections)·디지털 양식'으로 소개(체크리스트라는 이름은 홈페이지에 없음). ④ Procore '예산 대비 실적(Budget vs Actual)' → '실시간 예산 추적'으로 소개되고 해당 이름은 못 봄. ⑤ 시프티 '출퇴근(위치)' → 위치·와이파이·QR 인증, '근태 이상 알림' → 출퇴근 기록 누락·초과근무 안내 알림. ⑥ 더존 '거래처 원장'은 열어 본 더존 페이지에서 언급을 찾지 못해 미확인으로 남김.
 
 ## 1. 지금 타이탄 관리자에 있는 기능
 
@@ -27,20 +26,22 @@
 ### 직원앱 (`index.html` + `script.js`)
 작업일보 제출(현장·공수·사용 자재·사진), 현장 일정 보기, 진행 중 현장, 안전점검 수첩(`safety.html`).
 
-## 2. 레퍼런스 (웹 미확인 — 공식 주소만 표기)
+## 2. 레퍼런스 (공식 사이트 확인 2026-12-01)
 
-| # | 제품 | 종류 | 공식 주소 | 관리자 화면에서 참고할 기능·패턴 (작성자 지식 기준) | 확인 |
+| # | 제품 | 종류 | 공식 주소 | 관리자 화면에서 참고할 기능·패턴 | 확인 (실제로 연 페이지) |
 |---|---|---|---|---|---|
-| 1 | Procore | 건설 프로젝트 관리 (해외) | https://www.procore.com | 일일 보고(Daily Log), 예산 대비 실적(Budget vs Actual), 변경 지시(Change Order), 하자·펀치리스트, 사진 대장, 문서·도면 버전 | ☐ |
-| 2 | Buildertrend | 시공사용 공사 관리 (해외) | https://buildertrend.com | 현장별 원가(Job Costing), 간트 일정, 일일 작업 기록, 발주처 포털, 변경 지시, 청구·입금 | ☐ |
-| 3 | Raken | 현장 일일 보고·출역 (해외) | https://www.rakenapp.com | 일일 보고서, 타임카드(출역), 생산량 추적, 안전교육(Toolbox Talk) 기록 | ☐ |
-| 4 | Fieldwire | 현장 작업·점검 관리 (해외) | https://www.fieldwire.com | 도면 위 작업 핀, 점검표 양식, 펀치리스트, 보고서 내보내기 | ☐ |
-| 5 | Jobber | 필드서비스 관리 (해외) | https://getjobber.com | 견적→작업→청구 한 줄 흐름, 배차·일정 보드, 미수 자동 독촉, 고객 포털 | ☐ |
-| 6 | ServiceTitan | 전기·설비 업체용 필드서비스 (해외) | https://www.servicetitan.com | 배차 보드(Dispatch Board), 기사별 작업 현황, 매출·성과 리포트 | ☐ |
-| 7 | 시프티 (Shiftee) | 근태·근무일정 관리 (국내) | https://shiftee.io | 모바일 출퇴근 기록(위치), 근무일정표, 휴가 관리, 근태 이상 알림 | ☐ |
-| 8 | 더존 (Douzone) ERP | 회계·인사 ERP (국내) | https://www.douzone.com | 회계·세금계산서 연동, 거래처 원장, 인사·급여 | ☐ |
+| 1 | Procore | 건설 프로젝트 관리 (해외) | https://www.procore.com | 일일 보고(Daily Log, GPS 기록 언급), 실시간 예산 추적, 변경 지시(Change Order), 하자·펀치리스트(도면 위에 항목 배치), 사진·영상(Photos & Videos), 문서·도면 개정 관리 | 확인(2026-12-01) — https://www.procore.com/project-management , https://www.procore.com/project-management/punch-list , https://www.procore.com/quality-safety . 단 'Budget vs Actual'이라는 이름은 못 봄 |
+| 2 | Buildertrend | 시공사용 공사 관리 (해외) | https://buildertrend.com | 현장별 원가(Job Costing)와 예상 대비 실제 비용 비교, 간트 차트·의존 관계 일정, 일일 작업 기록(사진·출석·지연·자재), 고객 포털, 변경 지시, 온라인 결제 | 확인(2026-12-01) — https://buildertrend.com/financial-tools/construction-budgeting-software/ , https://buildertrend.com/project-management/schedule/ , https://buildertrend.com/project-management/daily-logs/ . 고객 포털·변경 지시·결제는 홈페이지 메뉴명으로만 확인(해당 하위 페이지는 안 열어 봄). 청구서 기능 설명은 못 찾음 |
+| 3 | Raken | 현장 일일 보고·출역 (해외) | https://www.rakenapp.com | 일일 보고서(타임카드·사진·인원 포함), 타임카드·모바일 출퇴근, 생산량 추적, 안전교육(Toolbox Talk) 서명·기록 | 확인(2026-12-01) — https://www.rakenapp.com/features/daily-reports , https://www.rakenapp.com/features/production-tracking , https://www.rakenapp.com/features/toolbox-talks |
+| 4 | Fieldwire | 현장 작업·점검 관리 (해외) | https://www.fieldwire.com | 도면 위 작업 핀, 점검(inspections)·디지털 양식, 펀치리스트, 예약 PDF 보고서 | 확인(2026-12-01) — https://www.fieldwire.com/ , https://www.fieldwire.com/blog/field-task-management/ (핀). '점검표(체크리스트)'라는 이름은 홈페이지에서 못 봄 |
+| 5 | Jobber | 필드서비스 관리 (해외) | https://getjobber.com | 견적·일정·청구서 기능, 캘린더·지도 경로 배정(Map and Routing)·GPS 추적, 청구서 자동 독촉(Automated Invoice Follow-ups), 고객 포털(Client Portal) | 확인(2026-12-01) — https://getjobber.com/features/ . '배차 보드'라는 이름과 견적→작업→청구가 한 줄로 이어지는 흐름 설명은 못 찾음 |
+| 6 | ServiceTitan | 전기·설비 업체용 필드서비스 (해외) | https://www.servicetitan.com | 배차 화면(드래그로 기사 배정), 기사 도착 추적·알림, 매출 추이 대시보드·기사별 성과 스코어카드 | 확인(2026-12-01) — https://www.servicetitan.com/features/dispatch-software , https://www.servicetitan.com/features/field-reporting-software . 전기·HVAC·배관 업종 페이지는 홈페이지 메뉴로 확인 |
+| 7 | 시프티 (Shiftee) | 근태·근무일정 관리 (국내) | https://www.shiftee.io/ko | 위치·와이파이·QR 출퇴근 기록, 근무일정, 휴가 관리, 출퇴근 기록 누락 알림 | 확인(2026-12-01) — http://shiftee.io/ko (shiftee.io는 이 주소로 이동함) |
+| 8 | 더존 (Douzone) ERP | 회계·인사 ERP (국내) | https://www.douzone.com | 전자세금계산서(WEHAGO, 더존 ERP 연동), 재무·회계(Smart A 10), 인사·급여·근태 | 확인(2026-12-01) — https://www.douzone.com/product/etax.jsp , https://www.douzone.com/product/finance.jsp , https://www.douzone.com/product/management.jsp . '거래처 원장'은 열어 본 페이지에 언급이 없어 **미확인**(근거 못 찾음) |
 
-> 국내 "전문건설 하도급 현장관리" 전용 제품은 이름과 존재를 웹으로 확인하지 못해 넣지 않았습니다. 웹 권한이 있는 세션에서 2~3개 보강을 권합니다(검색어 예: "전문건설 현장관리 앱 출역 공수", "건설 일용직 노무비 관리 프로그램").
+> 참고: 확인 과정에서 도구가 페이지 내용을 요약해 준 것이라 문구는 원문 그대로가 아닙니다. 요금제별 제공 여부는 확인하지 않았습니다.
+
+> 국내 "전문건설 하도급 현장관리" 전용 제품은 이번에도 찾아 확인하지 않아(미확인) 넣지 않았습니다. 2~3개 보강을 권합니다(검색어 예: "전문건설 현장관리 앱 출역 공수", "건설 일용직 노무비 관리 프로그램").
 
 ## 3. 빠진 기능·쓸 만한 화면 패턴 비교
 
