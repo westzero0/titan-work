@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>월급·견적 규칙 확인</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 현장 작업지시서처럼 짧고 분명하게. 사장님이 손가락으로 고르기만 하면 끝.
+   IDEA: 공사 현장 체크리스트 한 장.
+   PICTURE: 질문 목록 자체가 그림. 위에는 얇은 안전띠, 고른 칸은 주황으로 칠해짐.
+   COLOUR and TYPE: 흰 바탕, 검정 글씨, 안전 주황 하나. IBM Plex Sans KR.
+   LAYOUT: 한 줄 세로 양식, 640px. 맨 아래 답변 미리보기와 복사 버튼. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#151515);--ink:light-dark(#141414,#f2f2f2);--sub:light-dark(#5b5b5b,#a8a8a8);--line:light-dark(#e3e3e3,#333);--acc:#ff6a13;--accbg:light-dark(#fff1e8,#3a2112);--card:light-dark(#fafafa,#1d1d1d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+h1,h2,h3{text-wrap:balance}p,li{text-wrap:pretty}
+.stripe{height:12px;background:repeating-linear-gradient(-45deg,var(--acc) 0 14px,#141414 14px 28px)}
+main{max-width:640px;margin:0 auto;padding:clamp(24px,5vw,48px) 18px 140px}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.1;margin:0 0 10px}
+.lead{color:var(--sub);margin:0 0 28px}
+h2{font-size:20px;margin:40px 0 4px;padding-top:16px;border-top:3px solid var(--ink)}
+.q{margin:22px 0;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.q h3{font-size:17px;margin:0 0 4px;line-height:1.4}
+.q .why{font-size:14px;color:var(--sub);margin:0 0 12px}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:center;min-height:48px;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-size:16px}
+.opt input{width:20px;height:20px;accent-color:var(--acc);flex:none;margin:0}
+.opt:has(input:checked){border-color:var(--acc);background:var(--accbg);font-weight:600}
+.opt:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.txt{display:block;width:100%;margin-top:10px;min-height:48px;padding:10px 12px;font:16px/1.5 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px}
+.txt:focus{outline:3px solid var(--acc);outline-offset:1px;border-color:var(--acc)}
+.money{display:flex;align-items:center;gap:8px;margin-top:10px}.money .txt{margin:0;flex:1}.money span{white-space:nowrap}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+.bar div{max-width:640px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.count{font-size:14px;color:var(--sub)}
+button{font:600 16px/1 inherit;font-family:inherit;min-height:48px;padding:0 22px;border-radius:10px;border:0;background:var(--acc);color:#141414;cursor:pointer;white-space:nowrap}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;font:14px/1.6 inherit;font-family:inherit}
+.note{font-size:14px;color:var(--sub)}
+@media (prefers-reduced-motion:no-preference){.opt{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<div class="stripe"></div>
+<main>
+  <h1>월급·견적서 자동 계산, 규칙만 정해 주세요</h1>
+  <p class="lead">작업일보로 월급과 견적서를 자동으로 만들려면 아래 규칙이 필요합니다. 해당하는 칸을 누르고, 다 하셨으면 맨 아래 <b>카톡으로 보내기</b>를 눌러 서영에게 보내 주세요. 모르는 건 비워 두셔도 됩니다.</p>
+
+  <form id="f"></form>
+
+  <h2>보낼 답변</h2>
+  <pre id="out">아직 고른 답이 없습니다.</pre>
+  <p class="note" id="msg"></p>
+</main>
+<div class="bar"><div><span class="count" id="cnt"></span><button type="button" id="copy">카톡으로 보내기</button></div></div>
+
+<script>
+{
+const Q = [
+  {sec:'월급'},
+  {id:'pay_half', t:'반나절만 일한 날은 몇 공수로 치나요?', why:'지금은 낮에 일했으면 시간과 상관없이 1공수입니다.',
+   o:['일한 시간이 4시간 이하면 0.5공수','점심 전에 끝나면 0.5공수','짧게 일해도 1공수'], etc:'다른 기준이 있으면 적어 주세요'},
+  {id:'pay_ot', t:'연장(18시 이후) 시간은 어떤 단위로 세나요?', why:'예: 18시부터 19시 40분까지 일한 경우',
+   o:['분 단위 그대로 (1.67시간)','30분 단위, 남는 건 버림 (1.5시간)','1시간 단위, 남는 건 버림 (1시간)','30분 단위, 남는 건 올림 (2시간)']},
+  {sec:'견적서'},
+  {id:'q_rate', t:'청구할 때 1공수 단가는 어떻게 정하나요?', why:'모든 거래처가 같으면 금액만 적어 주세요.',
+   o:['모든 거래처 똑같이','거래처마다 다르다','공정(배관·입선·등취부 등)마다 다르다'], money:'기본 1공수 단가'},
+  {id:'q_gongsu', t:'청구 공수는 작업일보 공수에서 어떻게 잡나요?', why:'엑셀에는 작업일보 2.25공수를 3공수로 청구한 날이 있습니다.',
+   o:['작업일보 공수 그대로','하루 단위로 올림 (2.25 → 3)','0.5 단위로 올림 (2.25 → 2.5)','현장마다 사장님이 정한다']},
+  {id:'q_night', t:'야간·연장 작업은 청구할 때 더 받나요?',
+   o:['따로 더 받지 않는다','야간은 공수를 더 쳐서 받는다','그때그때 다르다'], etc:'더 받는다면 얼마나요? (예: 야간 1.5배)'},
+  {id:'q_exp', t:'경비(식대·유류·숙박)는 견적서에 어떻게 넣나요?', why:'지금 작업일보 경비 칸은 모두 0원입니다.',
+   o:['청구하지 않는다 (단가에 포함)','쓴 만큼 받는다 — 작업자가 작업일보에 적기','쓴 만큼 받는다 — 사장님이 견적 때 넣기','하루 정해진 금액으로 받는다']},
+  {id:'q_mat_price', t:'자재 단가는 어떻게 정하나요?', why:'자재는 작업자가 작업일보에 적습니다. 앱에 단가가 있는 자재는 거의 없습니다.',
+   o:['사 온 값 그대로','사 온 값에 이윤을 붙인다','정해진 단가표가 있다 (파일로 주시면 넣겠습니다)'], etc:'이윤을 붙인다면 몇 % 인가요?'},
+  {id:'q_group', t:'견적서는 어떤 단위로 한 장을 만드나요?', why:'한 거래처의 여러 현장을 한 장에 묶을지 정하는 겁니다.',
+   o:['거래처별 한 달치를 한 장','현장별로 한 장','공사가 끝날 때마다 한 장']},
+  {id:'q_when', t:'견적서(청구)는 언제 보내나요?',
+   o:['매달 말','다음 달 초','공사가 끝나면 바로']},
+  {id:'q_vat', t:'부가세는 어떻게 하나요?',
+   o:['항상 10% 따로 붙인다','거래처마다 다르다 (포함가로 주는 곳이 있다)']},
+];
+const KEY='titan-quote-survey-v1';
+let ans={};try{ans=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let n=0;
+document.getElementById('f').innerHTML=Q.map(q=>{
+  if(q.sec) return `<h2>${q.sec}</h2>`;
+  n++;
+  const type=q.multi?'checkbox':'radio';
+  return `<fieldset class="q" style="border:1px solid var(--line)"><legend class="sr" style="position:absolute;left:-9999px">${esc(q.t)}</legend>
+    <h3>${n}. ${esc(q.t)}</h3>${q.why?`<p class="why">${esc(q.why)}${q.multi?' (여러 개 골라도 됩니다)':''}</p>`:(q.multi?'<p class="why">여러 개 골라도 됩니다</p>':'')}
+    <div class="opts">${q.o.map((o,i)=>`<label class="opt"><input type="${type}" name="${q.id}" value="${esc(o)}" id="${q.id}_${i}"><span>${esc(o)}</span></label>`).join('')}</div>
+    ${q.money?`<div class="money"><input class="txt" inputmode="numeric" id="${q.id}_m" placeholder="${esc(q.money)} (숫자만)"><span>원</span></div>`:''}
+    ${q.etc?`<textarea class="txt" id="${q.id}_x" rows="2" placeholder="${esc(q.etc)}"></textarea>`:''}
+  </fieldset>`;
+}).join('');
+const f=document.getElementById('f');
+// 저장된 답 되살리기
+for(const q of Q){ if(q.sec) continue; const a=ans[q.id]; if(!a) continue;
+  f.querySelectorAll(`input[name="${q.id}"]`).forEach(el=>{el.checked=(a.pick||[]).includes(el.value)});
+  if(a.m&&document.getElementById(q.id+'_m')) document.getElementById(q.id+'_m').value=a.m;
+  if(a.x&&document.getElementById(q.id+'_x')) document.getElementById(q.id+'_x').value=a.x;
+}
+function build(){
+  const lines=['[타이탄 월급·견적 규칙 답변]'];let k=0,done=0,total=0;
+  for(const q of Q){
+    if(q.sec){lines.push('','■ '+q.sec);continue}
+    k++;total++;
+    const pick=[...f.querySelectorAll(`input[name="${q.id}"]:checked`)].map(e=>e.value);
+    const m=document.getElementById(q.id+'_m')?.value.trim()||'';
+    const x=document.getElementById(q.id+'_x')?.value.trim()||'';
+    ans[q.id]={pick,m,x};
+    const parts=[...pick];if(m)parts.push(q.money+' '+Number(m.replace(/[^0-9]/g,'')).toLocaleString('ko-KR')+'원');if(x)parts.push(x);
+    if(parts.length)done++;
+    lines.push(`${k}. ${q.t}`,'  → '+(parts.length?parts.join(' / '):'(모름·나중에)'));
+  }
+  try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}
+  document.getElementById('out').textContent=done?lines.join('\n'):'아직 고른 답이 없습니다.';
+  document.getElementById('cnt').textContent=`${done} / ${total} 답함`;
+  return lines.join('\n');
+}
+f.addEventListener('input',build);f.addEventListener('change',build);
+document.getElementById('copy').addEventListener('click',async()=>{
+  const t=build(),msg=document.getElementById('msg');
+  if(navigator.share){try{await navigator.share({text:t});msg.textContent='보냈습니다. 고맙습니다.';return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(t);msg.textContent='복사했습니다. 카톡 대화창에 붙여넣어 보내 주세요.'}
+  catch(e){msg.textContent='복사가 막혔습니다. 위 "보낼 답변" 글을 길게 눌러 복사해 주세요.'}
+});
+build();
+}
+</script>
+</body>
+</html>
