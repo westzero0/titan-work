@@ -48,7 +48,7 @@ pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);bor
 <div class="stripe"></div>
 <main>
   <h1>월급·견적서 자동 계산, 규칙만 정해 주세요</h1>
-  <p class="lead">작업일보로 월급과 견적서를 자동으로 만들려면 아래 규칙이 필요합니다. 해당하는 칸을 누르고, 다 하셨으면 맨 아래 <b>카톡으로 보내기</b>를 눌러 서영에게 보내 주세요. 모르는 건 비워 두셔도 됩니다.</p>
+  <p class="lead">작업일보로 월급과 견적서를 자동으로 만들려면 아래 규칙이 필요합니다. 해당하는 칸을 누르고, 다 하셨으면 맨 아래 <b>카톡으로 보내기</b>를 눌러 서영에게 보내 주세요. 보기에 딱 맞는 게 없으면 아래 메모 칸에 편하게 적어 주세요. 모르는 건 비워 두셔도 됩니다.</p>
 
   <form id="f"></form>
 
@@ -96,7 +96,7 @@ document.getElementById('f').innerHTML=Q.map(q=>{
     <h3>${n}. ${esc(q.t)}</h3>${q.why?`<p class="why">${esc(q.why)}${q.multi?' (여러 개 골라도 됩니다)':''}</p>`:(q.multi?'<p class="why">여러 개 골라도 됩니다</p>':'')}
     <div class="opts">${q.o.map((o,i)=>`<label class="opt"><input type="${type}" name="${q.id}" value="${esc(o)}" id="${q.id}_${i}"><span>${esc(o)}</span></label>`).join('')}</div>
     ${q.money?`<div class="money"><input class="txt" inputmode="numeric" id="${q.id}_m" placeholder="${esc(q.money)} (숫자만)"><span>원</span></div>`:''}
-    ${q.etc?`<textarea class="txt" id="${q.id}_x" rows="2" placeholder="${esc(q.etc)}"></textarea>`:''}
+    <textarea class="txt" id="${q.id}_x" rows="2" placeholder="${esc(q.etc||'메모: 덧붙일 설명이 있으면 적어 주세요')}"></textarea>
   </fieldset>`;
 }).join('');
 const f=document.getElementById('f');
@@ -115,7 +115,7 @@ function build(){
     const m=document.getElementById(q.id+'_m')?.value.trim()||'';
     const x=document.getElementById(q.id+'_x')?.value.trim()||'';
     ans[q.id]={pick,m,x};
-    const parts=[...pick];if(m)parts.push(q.money+' '+Number(m.replace(/[^0-9]/g,'')).toLocaleString('ko-KR')+'원');if(x)parts.push(x);
+    const parts=[...pick];if(m)parts.push(q.money+' '+Number(m.replace(/[^0-9]/g,'')).toLocaleString('ko-KR')+'원');if(x)parts.push('메모: '+x);
     if(parts.length)done++;
     lines.push(`${k}. ${q.t}`,'  → '+(parts.length?parts.join(' / '):'(모름·나중에)'));
   }
